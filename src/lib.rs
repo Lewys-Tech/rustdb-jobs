@@ -1,0 +1,79 @@
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sqlx::PgPool;
+
+pub async fn init_db(pool: &PgPool) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS jobs (
+            id         BIGSERIAL PRIMARY KEY,
+            kind       TEXT NOT NULL,
+            payload    JSONB NOT NULL DEFAULT '{}',
+            status     TEXT NOT NULL DEFAULT 'queued'
+                       CHECK (status IN ('queued', 'running', 'done', 'failed')),
+            attempts   INT NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )",
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+fn empty_object() -> Value {
+    json!({})
+}
+
+#[derive(Deserialize)]
+struct NewJob {
+    kind: String,
+    #[serde(default = "empty_object")]
+    payload: Value,
+}
+
+async fn enqueue(
+    State(pool): State<PgPool>,
+    Json(job): Json<NewJob>,
+) -> Result<(StatusCode, Json<Value>), StatusCode> {
+    if job.kind.trim().is_empty() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let id: i64 =
+        sqlx::query_scalar("INSERT INTO jobs (kind, payload) VALUES ($1, $2) RETURNING id")
+            .bind(&job.kind)
+            .bind(&job.payload)
+            .fetch_one(&pool)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    Ok((StatusCode::CREATED, Json(json!({ "id": id }))))
+}
+
+async fn job_status(
+    State(pool): State<PgPool>,
+    Path(id): Path<i64>,
+) -> Result<Json<Value>, StatusCode> {
+    let row: Option<(i64, String, String, i32)> =
+        sqlx::query_as("SELECT id, kind, status, attempts FROM jobs WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&pool)
+            .await
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let (id, kind, status, attempts) = row.ok_or(StatusCode::NOT_FOUND)?;
+    Ok(Json(json!({
+        "id": id, "kind": kind, "status": status, "attempts": attempts
+    })))
+}
+
+pub fn app(pool: PgPool) -> Router {
+    Router::new()
+        .route("/jobs", post(enqueue))
+        .route("/jobs/{id}", get(job_status))
+        .with_state(pool)
+}
