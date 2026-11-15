@@ -77,3 +77,27 @@ pub fn app(pool: PgPool) -> Router {
         .route("/jobs/{id}", get(job_status))
         .with_state(pool)
 }
+
+pub async fn claim_next(pool: &PgPool) -> Result<Option<(i64, String, Value)>, sqlx::Error> {
+    sqlx::query_as(
+        "UPDATE jobs SET status = 'running', attempts = attempts + 1
+        WHERE id = (
+            SELECT id FROM jobs
+            WHERE status = 'queued'
+            ORDER BY id
+            FOR UPDATE SKIP LOCKED
+            LIMIT 1
+        )
+        RETURNING id, kind, payload",
+    )
+    .fetch_optional(pool)
+    .await
+}
+
+pub async fn mark_done(pool: &PgPool, id: i64) -> Result<(), sqlx::Error> {
+    sqlx::query("UPDATE jobs SET status = 'done' WHERE id = $1")
+        .bind(id)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
