@@ -1,0 +1,28 @@
+   Compiling rustdb-jobs v0.1.0 (/home/lewis/rust/rustdb-jobs)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.58s
+     Running `target/debug/rustdb-jobs`
+Listening on 127.0.0.1:8080
+[worker-3] running job 5 (demo) {"n":1}
+[worker-2] running job 6 (demo) {"n":2}
+[worker-1] running job 7 (demo) {"n":3}
+[worker-3] running job 8 (demo) {"n":4}
+[worker-2] running job 9 (demo) {"n":5}
+[worker-1] running job 10 (demo) {"n":6}
+[worker-3] running job 11 (demo) {"n":7}
+[worker-2] running job 12 (demo) {"n":8}
+[worker-1] running job 13 (demo) {"n":9}
+[worker-1] running job 14 (demo) {"n":10}
+[worker-2] running job 15 (demo) {"n":11}
+[worker-3] running job 16 (demo) {"n":12}
+[worker-1] running job 17 (demo) {"n":1}
+[worker-3] running job 18 (demo) {"n":2}
+[worker-2] running job 19 (demo) {"n":3}
+[worker-1] running job 20 (demo) {"n":4}
+[worker-3] running job 21 (demo) {"n":5}
+[worker-2] running job 22 (demo) {"n":6}
+[worker-1] running job 23 (demo) {"n":7}
+[worker-3] running job 24 (demo) {"n":8}
+[worker-2] running job 25 (demo) {"n":9}
+[worker-1] running job 26 (demo) {"n":10}
+[worker-3] running job 27 (demo) {"n":11}
+[worker-2] running job 28 (demo) {"n":12}

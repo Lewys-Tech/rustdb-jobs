@@ -18,5 +18,17 @@ async fn main() {
     let addr = format!("127.0.0.1:{}", port);
     let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
     println!("Listening on {}", addr);
+
+    let workers: usize = std::env::var("WORKERS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3);
+    for n in 1..=workers {
+        tokio::spawn(rustdb_jobs::run_worker(
+            pool.clone(),
+            format!("worker-{}", n),
+        ));
+    }
+
     axum::serve(listener, rustdb_jobs::app(pool)).await.unwrap();
 }
