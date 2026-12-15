@@ -101,3 +101,23 @@ pub async fn mark_done(pool: &PgPool, id: i64) -> Result<(), sqlx::Error> {
         .await?;
     Ok(())
 }
+
+pub async fn run_worker(pool: PgPool, name: String) {
+    let idle = std::time::Duration::from_secs(1);
+    loop {
+        match claim_next(&pool).await {
+            Ok(Some((id, kind, payload))) => {
+                println!("[{}] running job {} ({}) {}", name, id, kind, payload);
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                if let Err(e) = mark_done(&pool, id).await {
+                    eprintln!("[{}] could not mark job {} done: {}", name, id, e);
+                }
+            }
+            Ok(None) => tokio::time::sleep(idle).await,
+            Err(e) => {
+                eprintln!("[{}] claim error: {}", name, e);
+                tokio::time::sleep(idle).await;
+            }
+        }
+    }
+}
