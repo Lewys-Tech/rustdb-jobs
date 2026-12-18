@@ -22,6 +22,17 @@ pub async fn init_db(pool: &PgPool) -> Result<(), sqlx::Error> {
     )
     .execute(pool)
     .await?;
+
+    sqlx::query(
+        "ALTER TABLE jobs
+                 ADD COLUMN IF NOT EXISTS max_attempts INT NOT NULL DEFAULT 3,
+                 ADD COLUMN IF NOT EXISTS run_after TIMESTAMPTZ NOT NULL DEFAULT now(),
+                 ADD COLUMN IF NOT EXISTS locked_at TIMESTAMPTZ,
+                 ADD COLUMN IF NOT EXISTS last_error TEXT",
+    )
+    .execute(pool)
+    .await?;
+
     Ok(())
 }
 
@@ -87,7 +98,7 @@ pub async fn claim_next(pool: &PgPool) -> Result<Option<(i64, String, Value)>, s
             ORDER BY id
             FOR UPDATE SKIP LOCKED
             LIMIT 1
-        )
+        ):
         RETURNING id, kind, payload",
     )
     .fetch_optional(pool)
