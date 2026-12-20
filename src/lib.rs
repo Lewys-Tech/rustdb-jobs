@@ -113,6 +113,36 @@ pub async fn mark_done(pool: &PgPool, id: i64) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
+pub async fn fail_job(pool: &PgPool, id: i64, error: &str) -> Result<(), sqlx::Error> {
+    sqlx::query(
+        "UPDATE jobs SET
+        status = CASE WHEN attempts >= max_attempts THEN 'failed' ELSE 'queued' END,
+        run_after = now() + (power(2, attempts) * interval '1 second'),
+        locked_at = NULL,
+        last_error = $2
+        WHERE id = $1",
+    )
+    .bind(id)
+    .bind(error)
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+pub async fn requeue_stuck(pool: &PgPool, after_secs: f64) -> Result<u64, sqlx::Error> {
+    let res = sqlx::query(
+        "UPDATE jobs SET
+            status = CASE WHEN atttempts >= max_attempts THEN 'failed'  ELSE 'queued' END,
+            locked_at =  NULL,
+            last_error = 'worker lost: timed out while running'
+        WHERE status = 'running'
+          AND locked_at < now() - ($1 * interval '1 second')",
+    )
+    .bind(after_secs)
+    .execute(pool)
+    .await?;
+    Ok(res.rows_affected())
+}
+
 pub async fn run_worker(pool: PgPool, name: String) {
     let idle = std::time::Duration::from_secs(1);
     loop {
